@@ -20,8 +20,27 @@ import * as udf from './udf_runtime';
 const OPFS_PREFIX_LEN = 'opfs://'.length;
 const PATH_SEP_REGEX = /\/|\\/;
 
+/**
+ * Apply the user-supplied static headers registered for `fileName` (via
+ * `registerFileURL(..., headers)`) to an already-opened XHR. No-op if no
+ * headers were registered for that file.
+ */
+function applyFileHeaders(xhr: XMLHttpRequest, fileName: string | undefined): void {
+    if (!fileName) return;
+    const headers = BROWSER_RUNTIME._fileHeaders?.get(fileName);
+    if (!headers) return;
+    for (const key in headers) {
+        try {
+            xhr.setRequestHeader(key, headers[key]);
+        } catch (e: any) {
+            console.warn(`Failed to set registered header ${key} for ${fileName}: ${e}`);
+        }
+    }
+}
+
 export const BROWSER_RUNTIME: DuckDBRuntime & {
     _files: Map<string, any>;
+    _fileHeaders: Map<string, Record<string, string>>;
     _fileInfoCache: Map<number, DuckDBFileInfo>;
     _globalFileInfo: DuckDBGlobalFileInfo | null;
     _preparedHandles: Record<string, FileSystemSyncAccessHandle>;
@@ -32,6 +51,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
     assignOPFSRoot(): Promise<void>;
 } = {
     _files: new Map<string, any>(),
+    _fileHeaders: new Map<string, Record<string, string>>(),
     _fileInfoCache: new Map<number, DuckDBFileInfo>(),
     _udfFunctions: new Map(),
     _globalFileInfo: null,
@@ -216,6 +236,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                         } else {
                             xhr.open('HEAD', file.dataUrl!, false);
                         }
+                        applyFileHeaders(xhr, file.fileName);
                         xhr.send(null);
 
                         // Expect 200 for existing files that we will overwrite or 404 for non-existent files can be created
@@ -259,6 +280,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                                 xhr.open('HEAD', file.dataUrl!, false);
                             }
                             xhr.setRequestHeader('Range', `bytes=0-`);
+                            applyFileHeaders(xhr, file.fileName);
                             xhr.send(null);
 
                             // Supports range requests
@@ -295,6 +317,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                             }
                             xhr.responseType = 'arraybuffer';
                             xhr.setRequestHeader('Range', `bytes=0-0`);
+                            applyFileHeaders(xhr, file.fileName);
                             xhr.send(null);
                             let actualContentLength = null;
                             try { actualContentLength = xhr.getResponseHeader('Content-Length'); } catch (e: any) {console.warn(`Failed to get Content-Length on request`);}
@@ -315,6 +338,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                                     head.open('HEAD', file.dataUrl!, false);
                                 }
                                 head.setRequestHeader('Range', `bytes=0-`);
+                                applyFileHeaders(head, file.fileName);
                                 head.send(null);
 
                                 // Supports range requests
@@ -368,6 +392,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                             xhr.open('GET', file.dataUrl!, false);
                         }
                         xhr.responseType = 'arraybuffer';
+                        applyFileHeaders(xhr, file.fileName);
                         xhr.send(null);
 
                         // Return buffer
@@ -619,6 +644,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                         }
                         xhr.responseType = 'arraybuffer';
                         xhr.setRequestHeader('Range', `bytes=${location}-${location + bytes - 1}`);
+                        applyFileHeaders(xhr, file.fileName);
                         xhr.send(null);
                         if (
                             xhr.status == 206 /* Partial content */ ||
@@ -687,6 +713,7 @@ export const BROWSER_RUNTIME: DuckDBRuntime & {
                 const xhr = new XMLHttpRequest();
                 xhr.open('PUT', getHTTPUrl(file?.s3Config, file.dataUrl!), false);
                 addS3Headers(xhr, file?.s3Config, file.dataUrl!, 'PUT', '', buffer);
+                applyFileHeaders(xhr, file.fileName);
                 xhr.send(buffer);
                 if (xhr.status !== 200) {
                     failWith(mod, 'Failed writing file: HTTP ' + xhr.status);
