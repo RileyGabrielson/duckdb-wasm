@@ -137,6 +137,7 @@ export function dropResponseBuffers(mod: DuckDBModule): void {
 /** The duckdb runtime */
 export interface DuckDBRuntime {
     _files?: Map<string, any>;
+    _fileHeaders?: Map<string, Record<string, string>>;
     _udfFunctions: Map<number, UDFFunction>;
 
     // Test a platform feature

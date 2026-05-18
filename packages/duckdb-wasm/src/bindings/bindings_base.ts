@@ -474,8 +474,21 @@ export abstract class DuckDBBindingsBase implements DuckDBBindings {
         }
         return info;
     }
-    /** Register a file object URL */
-    public registerFileURL(name: string, url: string, proto: DuckDBDataProtocol, directIO = false): void {
+    /**
+     * Register a file object URL.
+     *
+     * `headers` is an optional static header map applied to every HTTP/S3 request
+     * the runtime makes for this file (open probes, range reads, full reads, writes).
+     * To rotate tokens, call `registerFileURL` again for the same `name` with the
+     * new headers; passing no `headers` clears any previously registered ones.
+     */
+    public registerFileURL(
+        name: string,
+        url: string,
+        proto: DuckDBDataProtocol,
+        directIO = false,
+        headers?: Record<string, string>,
+    ): void {
         if (url === undefined) {
             url = name;
         }
@@ -489,6 +502,24 @@ export abstract class DuckDBBindingsBase implements DuckDBBindings {
             throw new Error(readString(this.mod, d, n));
         }
         dropResponseBuffers(this.mod);
+        const rt = globalThis.DUCKDB_RUNTIME;
+        if (rt) {
+            rt._fileHeaders = rt._fileHeaders || new Map();
+            if (headers) {
+                rt._fileHeaders.set(name, headers);
+            } else {
+                rt._fileHeaders.delete(name);
+            }
+        }
+        if (this.pthread) {
+            for (const worker of this.pthread.runningWorkers) {
+                worker.postMessage({
+                    cmd: 'registerFileHeaders',
+                    fileName: name,
+                    headers: headers ?? null,
+                });
+            }
+        }
     }
     /** Register file text */
     public registerFileText(name: string, text: string): void {

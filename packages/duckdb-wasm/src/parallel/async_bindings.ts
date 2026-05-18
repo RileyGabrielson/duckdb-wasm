@@ -553,21 +553,28 @@ export class AsyncDuckDB implements AsyncDuckDBBindings {
         const buffer = TEXT_ENCODER.encode(text);
         await this.registerFileBuffer(name, buffer);
     }
-    /** Register a file path. */
+    /**
+     * Register a file path.
+     *
+     * `headers` is an optional static header map that the worker-side runtime
+     * will apply to every HTTP/S3 request for this file. To rotate, call
+     * `registerFileURL` again; omitting `headers` clears any previous entry.
+     */
     public async registerFileURL(
         name: string,
         url: string,
         proto: DuckDBDataProtocol,
         directIO: boolean,
+        headers?: Record<string, string>,
     ): Promise<void> {
         if (url === undefined) {
             url = name;
         }
         const task = new WorkerTask<
             WorkerRequestType.REGISTER_FILE_URL,
-            [string, string, DuckDBDataProtocol, boolean],
+            [string, string, DuckDBDataProtocol, boolean, Record<string, string> | undefined],
             null
-        >(WorkerRequestType.REGISTER_FILE_URL, [name, url, proto, directIO]);
+        >(WorkerRequestType.REGISTER_FILE_URL, [name, url, proto, directIO, headers]);
         await this.postTask(task);
     }
 

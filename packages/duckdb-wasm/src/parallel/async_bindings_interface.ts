@@ -6,7 +6,13 @@ import { DuckDBDataProtocol } from '../bindings';
 export interface AsyncDuckDBBindings {
     logger: Logger;
 
-    registerFileURL(name: string, url: string, proto: DuckDBDataProtocol, directIO: boolean): Promise<void>;
+    registerFileURL(
+        name: string,
+        url: string,
+        proto: DuckDBDataProtocol,
+        directIO: boolean,
+        headers?: Record<string, string>,
+    ): Promise<void>;
     registerFileBuffer(name: string, buffer: Uint8Array): Promise<void>;
     registerFileHandle<HandleType>(
         name: string,

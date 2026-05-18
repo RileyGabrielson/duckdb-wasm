@@ -31,6 +31,13 @@ globalThis.onmessage = (e: any) => {
     } else if (e.data.cmd === 'dropFileHandle') {
         globalThis.DUCKDB_RUNTIME._files = globalThis.DUCKDB_RUNTIME._files || new Map();
         globalThis.DUCKDB_RUNTIME._files.delete(e.data.fileName);
+    } else if (e.data.cmd === 'registerFileHeaders') {
+        globalThis.DUCKDB_RUNTIME._fileHeaders = globalThis.DUCKDB_RUNTIME._fileHeaders || new Map();
+        if (e.data.headers) {
+            globalThis.DUCKDB_RUNTIME._fileHeaders.set(e.data.fileName, e.data.headers);
+        } else {
+            globalThis.DUCKDB_RUNTIME._fileHeaders.delete(e.data.fileName);
+        }
     } else if (e.data.cmd === 'registerUDFFunction') {
         globalThis.DUCKDB_RUNTIME._udfFunctions = globalThis.DUCKDB_RUNTIME._files || new Map();
         globalThis.DUCKDB_RUNTIME._udfFunctions.set(e.data.udf.name, e.data.udf);
